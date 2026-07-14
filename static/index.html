@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ElephantSense — Forest Ranger Predictive Console</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    <link rel="stylesheet" href="/static/index.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- ── SIDEBAR NAVIGATION ── -->
+        <aside class="sidebar">
+            <div class="logo-area">
+                <div>
+                    <h1>ElephantSense</h1>
+                    <span class="subtitle">Valparai HEC Console</span>
+                </div>
+            </div>
+            
+            <nav class="nav-links">
+                <button class="nav-btn active" data-tab="predictor-tab" id="nav-predictor">
+                    Operational Console
+                </button>
+                <button class="nav-btn" data-tab="hotspots-tab" id="nav-hotspots">
+                    Dynamic Hotspot Map
+                </button>
+                <button class="nav-btn" data-tab="gallery-tab" id="nav-gallery">
+                    Historical Analytics
+                </button>
+                <button class="nav-btn" data-tab="models-tab" id="nav-models">
+                    Model Health & Diagnostics
+                </button>
+            </nav>
+        </aside>
+
+        <!-- ── MAIN CONTENT AREA ── -->
+        <main class="main-content">
+            <!-- ── HEADER ── -->
+            <header class="content-header">
+                <div class="header-titles">
+                    <h2 id="tab-title">Operational Console</h2>
+                    <p id="tab-subtitle">Real-time risk assessment and migration predictions for forest rangers</p>
+                </div>
+                
+                <!-- Quick KPI Summary Header -->
+                <div class="header-stats">
+                    <div class="kpi-card">
+                        <span class="kpi-val" id="kpi-sightings">10,240</span>
+                        <span class="kpi-lbl">Total Sightings</span>
+                    </div>
+                    <div class="kpi-card">
+                        <span class="kpi-val" id="kpi-conflicts">482</span>
+                        <span class="kpi-lbl">Conflict Events</span>
+                    </div>
+                    <div class="kpi-card">
+                        <span class="kpi-val" id="kpi-rate">4.71%</span>
+                        <span class="kpi-lbl">Conflict Rate</span>
+                    </div>
+                </div>
+            </header>
+
+            <!-- ── TAB 1: PREDICTOR ── -->
+            <section class="tab-pane active" id="predictor-tab">
+                <div class="dashboard-grid">
+                    <!-- Left: Control Panel -->
+                    <div class="panel card form-panel">
+                        <h3>Scenario Controls</h3>
+                        <p class="panel-desc">Configure local environmental factors to test risk probabilities</p>
+                        
+                        <form id="predict-form" class="predict-form">
+                            <div class="form-group">
+                                <label for="estate-select">Sighting Estate (Location)</label>
+                                <select id="estate-select" name="estate" required>
+                                    <option value="">Loading estates...</option>
+                                </select>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="month-select">Time of Year (Month)</label>
+                                <select id="month-select" name="month" required>
+                                    <option value="">Loading months...</option>
+                                </select>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="time-select">Time of Day</label>
+                                <select id="time-select" name="day_night" required>
+                                    <option value="Day">Daytime</option>
+                                    <option value="Night" selected>Nighttime</option>
+                                </select>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="herd-select">Elephant / Herd Identity (Optional)</label>
+                                <select id="herd-select" name="herd">
+                                    <option value="Unknown">Unknown / Untagged</option>
+                                </select>
+                                <span class="help-text">Some herds have higher historical HEC risk</span>
+                            </div>
+
+                            <button type="submit" class="submit-btn" id="run-prediction-btn">
+                                <span>Assess Scenario Risk</span>
+                                <span class="loader hidden" id="btn-loader"></span>
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Right: Prediction Outcomes -->
+                    <div class="panel card outcome-panel">
+                        <h3>HEC Risk Assessment</h3>
+                        
+                        <div class="risk-gauge-container">
+                            <div class="risk-gauge">
+                                <svg viewBox="0 0 100 50" class="gauge-svg">
+                                    <path class="gauge-bg" d="M 10 50 A 40 40 0 0 1 90 50" />
+                                    <path class="gauge-fill" id="gauge-fill" d="M 10 50 A 40 40 0 0 1 90 50" />
+                                </svg>
+                                <div class="gauge-center">
+                                    <span class="gauge-pct" id="gauge-prob">--%</span>
+                                    <span class="gauge-label">HEC Probability</span>
+                                </div>
+                            </div>
+                            
+                            <div class="risk-badge-area">
+                                <span class="risk-badge" id="risk-badge">PENDING</span>
+                                <span class="historical-note" id="hist-note">Historical conflict rate: --%</span>
+                            </div>
+                        </div>
+
+                        <div class="ranger-actions-card" id="actions-card">
+                            <h4 class="actions-title">Recommended Ranger Protocol</h4>
+                            <ul class="action-list" id="action-list">
+                                <li class="action-item">Select estate and run prediction to generate tactical recommendations.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bottom: Next Step Movement Predictions -->
+                <div class="card movement-card">
+                    <div class="movement-header">
+                        <div>
+                            <h3>Predicted Next Geographic Zone (Movement Path)</h3>
+                            <p class="panel-desc">Top 5 potential zones where the herd is expected to migrate next</p>
+                        </div>
+                        <span class="badge info-badge">Head-to-Head Model Evaluation</span>
+                    </div>
+
+                    <div class="table-container">
+                        <table class="movement-table" id="movement-table">
+                            <thead>
+                                <tr>
+                                    <th>ML Rank</th>
+                                    <th>Next Destination Zone</th>
+                                    <th>XGBoost Probability</th>
+                                    <th>Markov Chain Rank</th>
+                                    <th>Markov Chain Prob</th>
+                                    <th>Model Agreement</th>
+                                </tr>
+                            </thead>
+                            <tbody id="movement-tbody">
+                                <tr>
+                                    <td colspan="6" class="empty-table">No scenario evaluated. Run assessment above.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <div class="agreement-explanation">
+                        <p><strong>Ranger Tip:</strong> <em>"Both agree"</em> targets represent high-confidence migration paths. Prioritize deployment of early-warning warning systems in these zones.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ── TAB 2: HOTSPOT MAP ── -->
+            <section class="tab-pane" id="hotspots-tab">
+                <div class="map-layout">
+                    <div class="map-controls card">
+                        <h3>Dynamic Density Filter</h3>
+                        <p class="panel-desc">Plot dynamic telemetry overlays based on seasonal and diurnal metrics</p>
+                        
+                        <div class="filter-row">
+                            <div class="form-group">
+                                <label for="map-month-select">Month</label>
+                                <select id="map-month-select">
+                                    <!-- Dynamic -->
+                                </select>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="map-time-select">Time of Day</label>
+                                <select id="map-time-select">
+                                    <option value="Day">Day</option>
+                                    <option value="Night" selected>Night</option>
+                                </select>
+                            </div>
+
+                            <button class="map-btn" id="update-map-btn">Update Hotspot Plot</button>
+                        </div>
+
+                        <div class="legend-box">
+                            <span class="legend-title">Telemetry Legend:</span>
+                            <div class="legend-items">
+                                <span class="legend-item"><span class="dot red"></span> Conflict Encounter</span>
+                                <span class="legend-item"><span class="dot green"></span> Movement / Stay Sighting</span>
+                                <span class="legend-item"><span class="dot grey"></span> Background History</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="map-display card">
+                        <div id="leaflet-map"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ── TAB 3: GALLERY ── -->
+            <section class="tab-pane" id="gallery-tab">
+                <div class="gallery-intro card">
+                    <h3>Exploratory Data Analysis (EDA) Insights</h3>
+                    <p class="panel-desc">These publications-quality statistics are pulled directly from our analytical models mapping historical behaviors in Valparai.</p>
+                </div>
+                
+                <div class="gallery-grid">
+                    <div class="gallery-item card">
+                        <h4>Estate Vulnerability Index</h4>
+                        <p class="chart-desc">Estates carrying the highest conflict counts historically</p>
+                        <img src="/charts/chart1_top10_estates_conflict.png" alt="Top 10 estates conflict counts">
+                    </div>
+                    
+                    <div class="gallery-item card">
+                        <h4>Diurnal Pattern Split</h4>
+                        <p class="chart-desc">Comparison of conflict frequency between day and night encounters</p>
+                        <img src="/charts/chart2_day_night_conflict.png" alt="Day/Night conflict donut">
+                    </div>
+                    
+                    <div class="gallery-item card">
+                        <h4>Seasonal Event Mix</h4>
+                        <p class="chart-desc">Month-wise count of conflict, movement, and stay events</p>
+                        <img src="/charts/chart3_monthly_breakdown.png" alt="Monthly activity breakdown">
+                    </div>
+                    
+                    <div class="gallery-item card">
+                        <h4>Herd Risk Contribution</h4>
+                        <p class="chart-desc">Conflicts caused by individual recognized elephant families</p>
+                        <img src="/charts/chart4_herd_conflicts.png" alt="Herd conflict contribution">
+                    </div>
+                    
+                    <div class="gallery-item card">
+                        <h4>Long-Run Equilibrium Habitats</h4>
+                        <p class="chart-desc">Markov Chain Stationary Distribution (&pi;) indicating where elephants reside over long cycles</p>
+                        <img src="/charts/elephant_stationary_distribution.png" alt="Stationary distribution">
+                    </div>
+
+                    <div class="gallery-item card">
+                        <h4>Conflict Corridors</h4>
+                        <p class="chart-desc">Transition pairs most frequently ending in community conflicts</p>
+                        <img src="/charts/elephant_conflict_transitions.png" alt="Conflict transition corridors">
+                    </div>
+                </div>
+            </section>
+
+            <!-- ── TAB 4: MODELS ── -->
+            <section class="tab-pane" id="models-tab">
+                <div class="gallery-intro card">
+                    <h3>Predictive Integrity & Model Diagnostics</h3>
+                    <p class="panel-desc">Transparency and explainability metrics for our XGBoost binary and multi-class classifiers.</p>
+                </div>
+                
+                <div class="gallery-grid">
+                    <div class="gallery-item card">
+                        <h4>Binary Model Feature Gains</h4>
+                        <p class="chart-desc">Variables driving the binary HEC risk classifier</p>
+                        <img src="/charts/chart_feature_importance.png" alt="HEC Feature Importance">
+                    </div>
+                    
+                    <div class="gallery-item card">
+                        <h4>Binary Model Classification Health</h4>
+                        <p class="chart-desc">Confusion matrix, ROC and Precision-Recall Curves</p>
+                        <div class="side-images">
+                            <img src="/charts/chart_confusion_matrix.png" alt="HEC Confusion Matrix" style="max-height: 250px; object-fit: contain;">
+                            <img src="/charts/chart_roc_pr_curves.png" alt="HEC Curves" style="max-height: 250px; object-fit: contain;">
+                        </div>
+                    </div>
+
+                    <div class="gallery-item card">
+                        <h4>Movement Model Feature Gains</h4>
+                        <p class="chart-desc">Variables driving the multi-class zone trajectory classifier</p>
+                        <img src="/charts/chart_mv_feature_importance.png" alt="Movement Feature Importance">
+                    </div>
+
+                    <div class="gallery-item card">
+                        <h4>Movement Model Agreement & Evaluation</h4>
+                        <p class="chart-desc">Comparative analysis of accuracy and agreement margins between models</p>
+                        <div class="side-images">
+                            <img src="/charts/chart_mv_topk_accuracy.png" alt="Top-K Accuracy" style="max-height: 250px; object-fit: contain;">
+                            <img src="/charts/chart_mv_mc_comparison.png" alt="Model Agreement" style="max-height: 250px; object-fit: contain;">
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <script src="/static/index.js"></script>
+</body>
+</html>
