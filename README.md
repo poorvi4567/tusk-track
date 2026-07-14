@@ -81,19 +81,7 @@ Builds individual probability transition matrices based strictly on sequence cha
 
 ---
 
-## 5. Key Anomalies & Scientific Observations
-
-### I. The "0.0%" Markov Chain Probability
-Rangers noted that the Markov Chain model occasionally returns `0.0%` probability for a path that the XGBoost model ranks highly.
-* **Sparsity**: Because individual herds have small historical pathways, if a herd has never walked from Zone A to Zone B historically, the MC model assigns exactly `0.0%`.
-* **Generalization**: The XGBoost model uses coordinate proximity and seasonal features. It can predict that a zone is likely because similar ecological factors align, even if that specific herd has never taken that exact path before.
-
-### II. Top-5 Agreement Ranks
-Both models agree on likely destination zones, but they may rank them differently (e.g., ML Rank 4 vs. MC Rank 5). The console defines "Model Agreement" using **set intersection** (both models placing the zone in their Top-5 lists) rather than matching exact rank numbers, capturing wider migration paths.
-
----
-
-## 6. Interactive Frontend Console & Visualization
+## 5. Interactive Frontend Console & Visualization
 We deployed these backend ML frameworks into a responsive dashboard loaded with ranger-friendly features:
 * **Interactive Leaflet Map**: Fully zoomable map loaded with CartoDB Dark Matter tiles.
 * **Canvas Rendering**: Uses Leaflet's HTML5 Canvas renderer to draw thousands of background historical sightings smoothly at $60\text{ fps}$.
