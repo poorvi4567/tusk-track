@@ -47,33 +47,25 @@ body {
     position: fixed;
     top: 0;
     left: 0;
+    width: 12px;
+    height: 12px;
+    background-color: var(--primary);
+    border-radius: 50%;
     pointer-events: none;
     z-index: 9999;
     transform: translate(-50%, -50%);
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    transition: width 0.3s, height 0.3s, background-color 0.3s, border-radius 0.3s;
+    transition: width 0.25s ease, height 0.25s ease, background-color 0.25s ease, opacity 0.25s ease;
+    mix-blend-mode: difference;
+    opacity: 0.85;
 }
 
-#elephant-icon {
-    width: 32px;
-    height: 32px;
-    fill: var(--text-main);
-    transition: transform 0.15s ease-out;
-    filter: drop-shadow(0 4px 6px rgba(51, 25, 23, 0.2));
+#magnetic-cursor.cursor-hover {
+    width: 48px;
+    height: 48px;
+    background-color: var(--primary-glow);
+    opacity: 0.5;
 }
 
-.footprint-trail {
-    position: fixed;
-    pointer-events: none;
-    z-index: 9998;
-    transform: translate(-50%, -50%);
-    fill: var(--primary);
-    opacity: 0.8;
-    width: 16px;
-    height: 16px;
-}
 
 /* ── LAYOUT STRUCTURE ── */
 .app-container {
