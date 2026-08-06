@@ -6,22 +6,33 @@
     <title>ElephantSense — Forest Ranger Predictive Console</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
     <link rel="stylesheet" href="/static/index.css">
 </head>
 <body>
+    <div id="magnetic-cursor"></div>
     <div class="app-container">
-        <!-- ── SIDEBAR NAVIGATION ── -->
-        <aside class="sidebar">
-            <div class="logo-area">
-                <div>
-                    <h1>ElephantSense</h1>
-                    <span class="subtitle">Valparai HEC Console</span>
-                </div>
+        <!-- ── HERO SECTION ── -->
+        <section class="hero-section" id="hero-section">
+            <div class="corner-leaf top-left">
+                <img src="/static/leaf.png" alt="Leaf">
             </div>
-            
-            <nav class="nav-links">
+            <div class="corner-leaf top-right">
+                <img src="/static/leaf.png" alt="Leaf">
+            </div>
+            <div class="corner-leaf bottom-left">
+                <img src="/static/leaf.png" alt="Leaf">
+            </div>
+            <div class="corner-leaf bottom-right">
+                <img src="/static/leaf.png" alt="Leaf">
+            </div>
+            <h1 class="hero-title" id="hero-title">Tusk Track</h1>
+        </section>
+
+        <!-- ── MAIN CONTENT AREA ── -->
+        <main class="main-content" id="main-content">
+            <nav class="nav-links top-nav">
                 <button class="nav-btn active" data-tab="predictor-tab" id="nav-predictor">
                     Operational Console
                 </button>
@@ -35,10 +46,6 @@
                     Model Health & Diagnostics
                 </button>
             </nav>
-        </aside>
-
-        <!-- ── MAIN CONTENT AREA ── -->
-        <main class="main-content">
             <!-- ── HEADER ── -->
             <header class="content-header">
                 <div class="header-titles">
@@ -229,37 +236,37 @@
                     <div class="gallery-item card">
                         <h4>Estate Vulnerability Index</h4>
                         <p class="chart-desc">Estates carrying the highest conflict counts historically</p>
-                        <img src="/charts/chart1_top10_estates_conflict.png" alt="Top 10 estates conflict counts">
+                        <img src="/graphs/eda/chart1_top10_estates_conflict.png" alt="Top 10 estates conflict counts">
                     </div>
                     
                     <div class="gallery-item card">
                         <h4>Diurnal Pattern Split</h4>
                         <p class="chart-desc">Comparison of conflict frequency between day and night encounters</p>
-                        <img src="/charts/chart2_day_night_conflict.png" alt="Day/Night conflict donut">
+                        <img src="/graphs/eda/chart2_day_night_conflict.png" alt="Day/Night conflict donut">
                     </div>
                     
                     <div class="gallery-item card">
                         <h4>Seasonal Event Mix</h4>
                         <p class="chart-desc">Month-wise count of conflict, movement, and stay events</p>
-                        <img src="/charts/chart3_monthly_breakdown.png" alt="Monthly activity breakdown">
+                        <img src="/graphs/eda/chart3_monthly_breakdown.png" alt="Monthly activity breakdown">
                     </div>
                     
                     <div class="gallery-item card">
                         <h4>Herd Risk Contribution</h4>
                         <p class="chart-desc">Conflicts caused by individual recognized elephant families</p>
-                        <img src="/charts/chart4_herd_conflicts.png" alt="Herd conflict contribution">
+                        <img src="/graphs/eda/chart4_herd_conflicts.png" alt="Herd conflict contribution">
                     </div>
                     
                     <div class="gallery-item card">
                         <h4>Long-Run Equilibrium Habitats</h4>
                         <p class="chart-desc">Markov Chain Stationary Distribution (&pi;) indicating where elephants reside over long cycles</p>
-                        <img src="/charts/elephant_stationary_distribution.png" alt="Stationary distribution">
+                        <img src="/graphs/eda/elephant_stationary_distribution.png" alt="Stationary distribution">
                     </div>
 
                     <div class="gallery-item card">
                         <h4>Conflict Corridors</h4>
                         <p class="chart-desc">Transition pairs most frequently ending in community conflicts</p>
-                        <img src="/charts/elephant_conflict_transitions.png" alt="Conflict transition corridors">
+                        <img src="/graphs/eda/elephant_conflict_transitions.png" alt="Conflict transition corridors">
                     </div>
                 </div>
             </section>
@@ -301,12 +308,16 @@
                             <img src="/charts/chart_mv_mc_comparison.png" alt="Model Agreement" style="max-height: 250px; object-fit: contain;">
                         </div>
                     </div>
+
                 </div>
             </section>
         </main>
     </div>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
     <script src="/static/index.js"></script>
+    <script src="/static/ui.js"></script>
 </body>
 </html>

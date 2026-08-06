@@ -32,7 +32,7 @@ MONTH_TO_NAME = {
 }
 NAME_TO_MONTH = {v: k for k, v in MONTH_TO_NAME.items()}
 
-PORT = 8080
+PORT = int(os.environ.get("PORT", 8080))
 
 class ElephantSenseHandler(http.server.SimpleHTTPRequestHandler):
     def end_headers(self):

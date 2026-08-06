@@ -1,7 +1,7 @@
-# Data files
-*.csv
+# Data files (keep valparai_cleaned.csv for deployment)
 *.numbers
 *.RData
+elephant_eda_features.csv
 
 # Auxiliary text reports
 project_summary.md
@@ -49,3 +49,7 @@ venv.bak/
 node_modules/
 report_making/
 static/dynamic_map.png
+
+# Local tools
+path/
+scratch.py

@@ -114,6 +114,9 @@ out(f"  scale_pos_weight    : {(df['target']==0).sum() / df['target'].sum():.1f}
 # 2. FEATURE ENGINEERING
 # ════════════════════════════════════════════════════════════════════════════
 
+# Sort strictly by date to ensure proper chronological order for lag calculations
+df = df.sort_values("date").reset_index(drop=True)
+
 # Month → integer
 MONTH_NUM = {
     "January":1,"February":2,"March":3,"April":4,
@@ -138,8 +141,17 @@ def get_season(m):
 
 df["season"] = df["month_num"].apply(get_season)
 
-# Historical estate conflict rate — LEAK-SAFE via leave-one-out mean
-# (avoids the current row leaking its own label into the feature)
+# Strict Leak-Free Herd Lag Features
+df["past_target"] = df.groupby("elephant_id")["target"].shift(1)
+df["herd_past_conflicts"] = df.groupby("elephant_id")["past_target"].expanding().sum().reset_index(level=0, drop=True)
+df["herd_past_sightings"] = df.groupby("elephant_id")["past_target"].expanding().count().reset_index(level=0, drop=True)
+df["herd_historical_conflict_rate"] = (df["herd_past_conflicts"] / df["herd_past_sightings"]).fillna(0.0)
+df["herd_recent_conflicts_3"] = df.groupby("elephant_id")["past_target"].transform(lambda x: x.rolling(3, min_periods=1).sum()).fillna(0.0)
+
+# Drop temporary columns
+df.drop(columns=["past_target", "herd_past_conflicts", "herd_past_sightings"], inplace=True)
+
+# Pre-compute LOO estate conflict rate globally (for final model fit only)
 df["estate_conflict_rate"] = np.nan
 for idx, row in df.iterrows():
     others = df[(df["estate"] == row["estate"]) & (df.index != idx)]
@@ -147,16 +159,10 @@ for idx, row in df.iterrows():
         others["target"].mean() if len(others) > 0 else 0.0
     )
 
-# Known high-risk herd flag
-HIGH_RISK_HERDS = {
-    "Monica Herd", "Ig", "Tusker", "Stepear",
-    "Step Ear Pachamalai", "Step Ear Herd Pachamalai"
-}
-df["is_high_risk_herd"] = df["elephant_id"].isin(HIGH_RISK_HERDS).astype(int)
-
 out(f"\n  Features engineered : month_sin/cos, is_night, season,")
-out(f"                        estate_conflict_rate (leak-safe LOO),")
-out(f"                        is_high_risk_herd")
+out(f"                        herd_historical_conflict_rate (leak-free),")
+out(f"                        herd_recent_conflicts_3 (leak-free),")
+out(f"                        estate_conflict_rate (LOO mean)")
 
 
 # ════════════════════════════════════════════════════════════════════════════
@@ -168,6 +174,7 @@ le_season = LabelEncoder()
 df["estate_enc"] = le_estate.fit_transform(df["estate"])
 df["season_enc"] = le_season.fit_transform(df["season"])
 
+# Features used for the final model training
 FEATURES = [
     "estate_enc",           # which estate
     "is_night",             # day or night
@@ -178,8 +185,9 @@ FEATURES = [
     "latitude",             # exact location
     "longitude",
     "season_enc",           # ecological season
-    "estate_conflict_rate", # historical risk of this estate
-    "is_high_risk_herd",    # known conflict-prone herd
+    "herd_historical_conflict_rate", # leak-free herd history
+    "herd_recent_conflicts_3",       # leak-free herd recent activity
+    "estate_conflict_rate", # estate conflict rate (LOO)
 ]
 
 X = df[FEATURES].values
@@ -192,28 +200,45 @@ scale_pos_weight = (y == 0).sum() / (y == 1).sum()
 # 4. MODEL — XGBoost with StratifiedKFold CV
 # ════════════════════════════════════════════════════════════════════════════
 out("\n" + "─" * 56)
-out("  Training XGBoost (5-fold stratified CV)")
+out("  Training XGBoost (5-fold stratified CV — LEAK-FREE)")
 out("─" * 56)
 
-model = xgb.XGBClassifier(
-    n_estimators        = 400,
-    max_depth           = 5,
-    learning_rate       = 0.05,
-    subsample           = 0.8,
-    colsample_bytree    = 0.8,
-    scale_pos_weight    = scale_pos_weight,   # handles class imbalance
-    use_label_encoder   = False,
-    eval_metric         = "aucpr",            # better than AUC for imbalanced data
-    random_state        = 42,
-    n_jobs              = -1,
-    verbosity           = 0,
-)
-
 cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+y_prob_oof = np.zeros(len(y))
 
-# Get out-of-fold predictions (no data leakage)
-y_prob_oof = cross_val_predict(model, X, y, cv=cv, method="predict_proba")[:, 1]
-y_pred_oof = (y_prob_oof >= 0.35).astype(int)   # threshold tuned for recall
+# Compute in-fold estate conflict rates to prevent data leakage during CV evaluation
+for train_idx, val_idx in cv.split(df, y):
+    df_tr = df.iloc[train_idx].copy()
+    df_va = df.iloc[val_idx].copy()
+
+    estate_means = df_tr.groupby("estate")["target"].mean().to_dict()
+    global_mean  = df_tr["target"].mean()
+
+    df_tr["in_fold_estate_rate"] = df_tr["estate"].map(estate_means).fillna(global_mean)
+    df_va["in_fold_estate_rate"] = df_va["estate"].map(estate_means).fillna(global_mean)
+
+    # Temporary feature matrices for CV fold
+    cv_features = FEATURES[:-1] + ["in_fold_estate_rate"]
+    X_tr = df_tr[cv_features].values
+    X_va = df_va[cv_features].values
+
+    fold_model = xgb.XGBClassifier(
+        n_estimators        = 400,
+        max_depth           = 5,
+        learning_rate       = 0.05,
+        subsample           = 0.8,
+        colsample_bytree    = 0.8,
+        scale_pos_weight    = scale_pos_weight,
+        use_label_encoder   = False,
+        eval_metric         = "aucpr",
+        random_state        = 42,
+        n_jobs              = -1,
+        verbosity           = 0,
+    )
+    fold_model.fit(X_tr, y[train_idx])
+    y_prob_oof[val_idx] = fold_model.predict_proba(X_va)[:, 1]
+
+y_pred_oof = (y_prob_oof >= 0.35).astype(int)
 
 # ── Metrics ──────────────────────────────────────────────────────────────────
 roc_auc  = roc_auc_score(y, y_prob_oof)
@@ -235,6 +260,19 @@ out(f"    True Positives  (caught conflicts)    : {tp}")
 
 
 # ── Fit final model on all data for inference ─────────────────────────────
+model = xgb.XGBClassifier(
+    n_estimators        = 400,
+    max_depth           = 5,
+    learning_rate       = 0.05,
+    subsample           = 0.8,
+    colsample_bytree    = 0.8,
+    scale_pos_weight    = scale_pos_weight,
+    use_label_encoder   = False,
+    eval_metric         = "aucpr",
+    random_state        = 42,
+    n_jobs              = -1,
+    verbosity           = 0,
+)
 model.fit(X, y)
 
 
@@ -243,9 +281,14 @@ model.fit(X, y)
 # ════════════════════════════════════════════════════════════════════════════
 
 def save(fig, name):
+    import os
     fig.savefig(name, dpi=150, bbox_inches="tight", facecolor=C_BG)
+    # Also save to graphs/models/ for the frontend dashboard
+    dest_path = os.path.join("graphs", "models", name)
+    os.makedirs(os.path.dirname(dest_path), exist_ok=True)
+    fig.savefig(dest_path, dpi=150, bbox_inches="tight", facecolor=C_BG)
     plt.close(fig)
-    out(f"  Saved → {name}")
+    out(f"  Saved → {name} (and graphs/models/{name})")
 
 # ── 5a. Feature importance ───────────────────────────────────────────────────
 feat_imp = pd.Series(model.feature_importances_, index=FEATURES).sort_values()
@@ -273,7 +316,8 @@ readable = {
     "longitude": "Longitude",
     "season_enc": "Season",
     "estate_conflict_rate": "Estate historical\nconflict rate",
-    "is_high_risk_herd": "High-risk herd flag",
+    "herd_historical_conflict_rate": "Herd historical\nconflict rate",
+    "herd_recent_conflicts_3": "Herd recent conflicts\n(past 3 sightings)",
 }
 ax.set_yticklabels([readable.get(l.get_text(), l.get_text())
                     for l in ax.get_yticklabels()], fontsize=9)
@@ -381,6 +425,14 @@ estate_rate_lookup = (
     df.groupby("estate")["target"].mean().to_dict()
 )
 
+# Pre-compute herd rates lookup from the last record of each herd to represent their current state in 2024
+herd_rate_lookup = (
+    df.groupby("elephant_id")["herd_historical_conflict_rate"].last().to_dict()
+)
+herd_recent_3_lookup = (
+    df.groupby("elephant_id")["herd_recent_conflicts_3"].last().to_dict()
+)
+
 def predict_conflict(
     estate: str,
     month: str,
@@ -429,14 +481,14 @@ def predict_conflict(
 
     est_conflict_rate = estate_rate_lookup.get(estate, df["target"].mean())
 
-    high_risk = 0
-    if elephant_id and elephant_id in HIGH_RISK_HERDS:
-        high_risk = 1
+    # Look up herd features for inference
+    herd_rate = herd_rate_lookup.get(elephant_id, 0.0) if elephant_id else 0.0
+    herd_recent_3 = herd_recent_3_lookup.get(elephant_id, 0.0) if elephant_id else 0.0
 
     row = np.array([[
         estate_enc, is_night, month_num, month_sin, month_cos,
         year, latitude, longitude, season_enc,
-        est_conflict_rate, high_risk
+        herd_rate, herd_recent_3, est_conflict_rate
     ]])
 
     prob = model.predict_proba(row)[0][1]
